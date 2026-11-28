@@ -1,0 +1,137 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 * * 1"
+
+jobs:
+  syntax:
+    name: Sintaxe e estilo
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Verificar sintaxe bash
+        run: |
+          bash -n install.sh
+          bash -n kali-start
+          bash -n src/banner.sh
+          bash -n src/utils.sh
+          bash -n src/updater.sh
+          bash -n src/installer.sh
+          bash -n scripts/publish.sh
+          bash -n scripts/release.sh
+          bash -n scripts/test.sh
+      - name: ShellCheck
+        uses: ludeeus/action-shellcheck@master
+        with:
+          scandir: './'
+          severity: warning
+      - name: Verificar YAML
+        run: |
+          python3 -c "import yaml; yaml.safe_load(open('workflows/ci.yml'))"
+          python3 -c "import yaml; yaml.safe_load(open('workflows/test.yml'))"
+          python3 -c "import yaml; yaml.safe_load(open('workflows/release.yml'))"
+
+  structure:
+    name: Estrutura do projeto
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Arquivos obrigatorios
+        run: |
+          test -f install.sh
+          test -f kali-start
+          test -f README.md
+          test -f VERSION
+          test -f CHANGELOG.md
+          test -f LICENSE
+          test -f src/banner.sh
+          test -f src/utils.sh
+          test -f src/updater.sh
+          test -f src/installer.sh
+          test -f scripts/publish.sh
+          test -f scripts/release.sh
+          test -f scripts/test.sh
+          test -f workflows/ci.yml
+          test -f workflows/test.yml
+          test -f workflows/release.yml
+          test -f docs/COMO-USAR.md
+      - name: VERSION e CHANGELOG
+        run: |
+          VERSION=$(cat VERSION | tr -d ' \n\r')
+          grep -q "$VERSION" CHANGELOG.md
+          grep -q "cobrarei/Kali-Universal-Installer" README.md
+          grep -q "kali-start" README.md
+          grep -q "raw.githubusercontent.com" README.md
+      - name: Sem comentarios no codigo
+        run: |
+          for f in install.sh kali-start src/*.sh scripts/*.sh workflows/*.yml; do
+            if grep -E '^[[:space:]]*#' "$f" | grep -v '^#!' | grep -q .; then
+              echo "Comentario encontrado em $f"
+              exit 1
+            fi
+          done
+      - name: Sem emojis no codigo
+        run: |
+          for f in install.sh kali-start src/*.sh scripts/*.sh workflows/*.yml README.md docs/COMO-USAR.md CHANGELOG.md; do
+            if grep -P "[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{2B00}-\\x{2BFF}\\x{FE0F}]" "$f" | grep -q .; then
+              echo "Emoji encontrado em $f"
+              exit 1
+            fi
+          done
+
+  functional:
+    name: Funcional
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Dar permissao
+        run: chmod +x install.sh kali-start scripts/test.sh
+      - name: Testar comandos
+        run: |
+          bash ./install.sh --help
+          bash ./install.sh --version
+          bash ./install.sh --banner
+          bash ./install.sh --check-update || true
+      - name: Testar kali-start
+        run: |
+          bash ./kali-start --help
+          bash ./kali-start --version
+          bash ./kali-start --banner > /tmp/banner.txt
+          grep -q "Created by Mottz" /tmp/banner.txt
+          grep -q "█" /tmp/banner.txt
+      - name: Testar banner
+        run: |
+          bash ./install.sh --banner > /tmp/banner.txt
+          grep -q "Created by Mottz" /tmp/banner.txt
+          grep -q "█" /tmp/banner.txt
+      - name: Testar install do kali-start
+        run: |
+          export HOME=/tmp/kali-test-home
+          mkdir -p /tmp/kali-test-home
+          bash ./install.sh --install
+          test -f /tmp/kali-test-home/.local/bin/kali-start
+      - name: Rodar suite completa
+        run: ./scripts/test.sh
+
+  matrix:
+    name: Testar em ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-22.04]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Dar permissao
+        run: chmod +x install.sh kali-start scripts/test.sh
+      - name: Rodar suite
+        run: ./scripts/test.sh

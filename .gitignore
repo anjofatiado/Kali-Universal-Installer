@@ -1,0 +1,4 @@
+*.log
+.DS_Store
+install-nethunter-termux
+dist/

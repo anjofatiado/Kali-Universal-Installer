@@ -1,0 +1,19 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Testar projeto
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Dar permissao
+        run: chmod +x install.sh kali-start scripts/test.sh
+      - name: Rodar suite de testes
+        run: ./scripts/test.sh

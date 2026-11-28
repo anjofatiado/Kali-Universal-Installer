@@ -1,0 +1,19 @@
+#!/bin/bash
+
+REPO="${KALI_INSTALLER_REPO:-cobrarei/Kali-Universal-Installer}"
+INSTALL_DIR="${KALI_INSTALLER_DIR:-$HOME/.kali-universal-installer}"
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if [[ -f "$SCRIPT_DIR/install.sh" ]]; then
+  exec bash "$SCRIPT_DIR/install.sh" "$@"
+fi
+
+if [[ -f "$INSTALL_DIR/install.sh" ]]; then
+  exec bash "$INSTALL_DIR/install.sh" "$@"
+fi
+
+echo "kali-start nao encontrou install.sh"
+echo "Instale com:"
+echo "  curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | bash"
+exit 1

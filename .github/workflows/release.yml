@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versao para publicar (ex: 1.4.0, sem o v)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Criar Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Dar permissao
+        run: chmod +x install.sh kali-start scripts/test.sh
+      - name: Testar antes de publicar
+        run: ./scripts/test.sh
+      - name: Definir versao
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ inputs.version }}"
+          else
+            VERSION="${GITHUB_REF#refs/tags/v}"
+          fi
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "$VERSION" > VERSION
+          cat VERSION
+      - name: Criar pacote
+        run: |
+          mkdir -p dist
+          zip -r dist/Kali-Universal-Installer-v${VERSION}.zip install.sh kali-start src/ scripts/ workflows/ README.md LICENSE VERSION CHANGELOG.md || true
+          tar -czf dist/Kali-Universal-Installer-v${VERSION}.tar.gz install.sh kali-start src/ scripts/ workflows/ README.md LICENSE VERSION CHANGELOG.md
+          ls -lh dist/
+      - name: Criar Release no GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: "v${{ env.VERSION }} - Kali Universal Installer - Created by Mottz"
+          draft: false
+          prerelease: false
+          files: |
+            dist/Kali-Universal-Installer-v${{ env.VERSION }}.zip
+            dist/Kali-Universal-Installer-v${{ env.VERSION }}.tar.gz
+            install.sh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
